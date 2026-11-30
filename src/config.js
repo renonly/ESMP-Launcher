@@ -2,7 +2,7 @@ module.exports = {
   SERVER_NAME: "ESMP",
   GITHUB_REPO: "renonly/ESMP-Launcher",
   API_URL: "https://lsmp-api.bsbr.workers.dev/",
-  SERVER_HOST: "play.meusmp.com",     
+  SERVER_HOST: "sd-br2.blazebr.com:26490",     
   SERVER_PORT: "25565",
   MC_VERSION: "1.21.1",
   FABRIC_LOADER: "0.16.5",
