@@ -1,5 +1,4 @@
 const { app, BrowserWindow, ipcMain, shell, clipboard, dialog } = require("electron");
-const { autoUpdater } = require("electron-updater");
 const { pathToFileURL } = require("url");
 const os = require("os");
 const path = require("path");
@@ -84,37 +83,18 @@ async function fallbackCheck(reason) {
   }
 }
 
-function initUpdater() {
-  autoUpdater.logger = { info: log, warn: log, error: log, debug() {} };
-  autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.allowPrerelease = false;
-  autoUpdater.on("checking-for-update", () => setUpd("checking"));
-  autoUpdater.on("update-available", (i) => setUpd("downloading", { version: i.version, percent: 0 }));
-  autoUpdater.on("update-not-available", () => setUpd("none"));
-  autoUpdater.on("download-progress", (p) =>
-    setUpd("downloading", { version: upd.version, percent: Math.round(p.percent || 0) }));
-  autoUpdater.on("update-downloaded", (i) => setUpd("ready", { version: i.version }));
-  autoUpdater.on("error", (e) => { log("updater error", e); fallbackCheck(String(e && e.message || e).slice(0, 200)); });
-}
-
 async function checkUpdates(manual) {
   if (!app.isPackaged) { setUpd("dev"); return upd; }
-  if (["checking", "downloading", "ready"].includes(upd.state)) return upd;
+  if (upd.state === "checking") return upd;
   setUpd("checking");
-  try { await autoUpdater.checkForUpdates(); }
-  catch (e) { log("check failed", e); await fallbackCheck(String(e.message || e).slice(0, 200)); }
+  await fallbackCheck();
   return upd;
 }
 
-initUpdater();
 setInterval(() => checkUpdates(false), 20 * 60 * 1000);
 
 ipcMain.handle("update:state", () => upd);
 ipcMain.handle("update:check", () => checkUpdates(true));
-ipcMain.on("update:install", () => {
-  if (upd.state === "ready") setImmediate(() => autoUpdater.quitAndInstall(true, true));
-});
 
 const wrap = (fn) => async (_e, ...args) => {
   try { return { ok: true, data: await fn(...args) }; }
