@@ -21,7 +21,6 @@ document.querySelectorAll("img.logo, img.logo-sm").forEach((img) => {
 function go(tab) {
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
   document.querySelectorAll(".view").forEach((v) => (v.hidden = v.dataset.view !== tab));
-  if (tab === "pack") loadPack();
   if (tab === "news") loadNews();
   if (tab === "shots") loadShots();
   if (tab === "settings") loadPackChip().then(renderSettingsPackInfo);
@@ -69,18 +68,10 @@ function enter(session) {
   $("auth").hidden = true; $("app").hidden = false;
   $("who").textContent = session.username;
   $("avatar").textContent = session.username[0].toUpperCase();
-  go("play"); refreshStatus(); loadNews(true); loadPackChip(); refreshInstalled();
+  go("play"); loadPackChip(); refreshInstalled();
 }
 
 function applyLook() {}
-
-async function refreshStatus() {
-  const st = await api.status();
-  state.status = st;
-  $("srv-dot").className = "dot " + (st.online ? "on" : "off");
-  $("t-players").textContent = st.online ? `${st.players}/${st.max}` : "Offline";
-  $("t-ping").textContent = st.online ? st.ping + " ms" : "—";
-}
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 function mdInline(text, parent) {
@@ -143,15 +134,8 @@ function mdSummary(body) {
   return "";
 }
 
-async function loadNews(small) {
+async function loadNews() {
   const list = await api.news();
-  if (list.length) {
-    $("latest").hidden = false;
-    $("latest-tag").textContent = list[0].tag;
-    $("latest-title").textContent = list[0].name;
-    $("latest-body").textContent = mdSummary(list[0].body);
-  }
-  if (small) return;
   const box = $("news-list");
   if (!list.length) { box.innerHTML = ""; const p = document.createElement("p"); p.className = "note"; p.textContent = "Sem novidades por enquanto."; return box.append(p); }
   box.replaceChildren(...list.map((n) => {
@@ -180,41 +164,7 @@ async function loadPackChip() {
 }
 async function loadPack() {
   const r = await loadPackChip();
-  $("pack-error").textContent = r.ok ? "" : r.error;
-  if (r.ok) renderPack();
-}
-const KIND_LABEL = { mods: "Mod", shaderpacks: "Shader", resourcepacks: "Resource pack", config: "Config" };
-const kindOf = (p) => { const k = p.split("/")[0]; return KIND_LABEL[k] ? k : "mods"; };
-const statusOf = (x) => (x.installed ? "ok" : x.status === "outdated" ? "outdated" : "miss");
-function renderPack() {
-  const p = state.pack; if (!p) return;
-  const q = $("pack-search").value.toLowerCase(), kind = $("pack-kind").value, f = $("pack-filter").value, so = $("pack-sort").value;
-  const total = p.files.reduce((s, x) => s + x.size, 0), ok = p.files.filter((x) => x.installed).length;
-  const chip = (t) => { const c = document.createElement("span"); c.className = "chip static"; c.textContent = t; return c; };
-  $("pack-stats").replaceChildren(chip(`${p.files.length} arquivos`), chip(fmtSize(total)), chip(`${ok} instalados`));
-
-  const bn = $("pack-banner"), bt = $("pack-banner-text"), bu = $("pack-update");
-  bn.hidden = false; bn.className = "banner"; bu.hidden = true;
-  if (p.offline) { bn.classList.add("warn"); bt.textContent = "⚠ Sem conexão: não deu pra checar atualizações"; }
-  else if (p.updateAvailable) { bn.classList.add("update"); bt.textContent = `⬆ Atualização disponível: v${p.version} (${p.pendingCount} arquivo(s), ${fmtSize(p.pendingSize)})`; bu.hidden = false; }
-  else { bn.classList.add("good"); bt.textContent = `✓ Tudo atualizado (v${p.version})`; }
-
-  const rank = { outdated: 0, miss: 1, ok: 2 };
-  let files = p.files.filter((x) => x.path.toLowerCase().includes(q) && (kind === "all" || kindOf(x.path) === kind) && (f === "all" || statusOf(x) === f));
-  files.sort((a, b) => so === "size" ? b.size - a.size : so === "status" ? rank[statusOf(a)] - rank[statusOf(b)] || a.path.localeCompare(b.path) : a.path.localeCompare(b.path));
-  $("pack-empty").hidden = files.length > 0;
-  $("pack-list").replaceChildren(...files.map((x) => {
-    const st = statusOf(x), k = kindOf(x.path);
-    const d = document.createElement("div"); d.className = "item";
-    const tag = document.createElement("span"); tag.className = "kind " + k; tag.textContent = KIND_LABEL[k];
-    const n = document.createElement("span"); n.className = "n"; n.textContent = x.path.slice(x.path.indexOf("/") + 1); n.title = x.path;
-    const s = document.createElement("span"); s.className = "s"; s.textContent = fmtSize(x.size);
-    const c = document.createElement("span"); c.className = st === "ok" ? "ok" : "miss";
-    c.textContent = st === "ok" ? "✓" : st === "outdated" ? "⬆" : "✗";
-    c.title = st === "ok" ? "Atualizado" : st === "outdated" ? "Desatualizado" : "Faltando";
-    d.append(tag, n, s, c); return d;
-  }));
-  renderSettingsPackInfo();
+  if (r.ok) renderSettingsPackInfo();
 }
 function renderSettingsPackInfo() {
   const p = state.pack, el = $("s-pack-info"); if (!el) return;
@@ -224,19 +174,16 @@ function renderSettingsPackInfo() {
     : p.updateAvailable ? `Atualização disponível: v${p.version} (${p.pendingCount} arquivo(s), ${fmtSize(p.pendingSize)}).`
     : bad ? `Pack v${p.version}: ${bad} arquivo(s) faltando ou desatualizado(s).` : `Pack v${p.version} em dia. ${p.files.length} arquivos instalados.`;
 }
-["pack-search", "pack-kind", "pack-filter", "pack-sort"].forEach((id) => $(id).addEventListener("input", renderPack));
-
 async function runSync(force, installing) {
   if (state.busy) return;
-  setBusy(true); $("game-error").textContent = ""; $("pack-error").textContent = ""; $("s-sync-error").textContent = "";
+  setBusy(true); $("game-error").textContent = "";  $("s-sync-error").textContent = "";
   const r = await api.sync(force);
   setBusy(false);
-  if (!r.ok) { $("game-error").textContent = r.error; $("pack-error").textContent = r.error; $("s-sync-error").textContent = r.error; }
+  if (!r.ok) { $("game-error").textContent = r.error; $("s-sync-error").textContent = r.error; }
   else toast(installing ? "Minecraft instalado! Clique em Jogar." : force ? "Arquivos reparados!" : "Pack verificado e atualizado!");
   loadPack(); refreshInstalled();
 }
 const confirmRepair = () => confirm("Reparar vai baixar TODOS os arquivos do pack de novo. Para só atualizar o que mudou, use 'Verificar atualizações' (Ajustes → Jogo). Continuar?") && runSync(true);
-$("pack-update").onclick = () => runSync(false);
 $("s-check").onclick = () => runSync(false);
 $("s-repair").onclick = confirmRepair;
 $("s-uninstall").onclick = async () => {
@@ -269,7 +216,7 @@ $("lb-show").onclick = () => state.shot && api.showShot(state.shot.path);
 
 function setBusy(b) {
   state.busy = b;
-  $("play").disabled = b || state.running; $("pack-update").disabled = b; $("s-check").disabled = b || state.running; $("s-repair").disabled = b || state.running; $("s-uninstall").disabled = b || state.running;
+  $("play").disabled = b || state.running; $("s-check").disabled = b || state.running; $("s-repair").disabled = b || state.running; $("s-uninstall").disabled = b || state.running;
   $("progress").hidden = !b && !state.running;
   if (!b && !state.running) { $("bar-fill").style.width = "0"; $("s-bar-fill").style.width = "0"; $("s-progress").hidden = true; }
 }
@@ -368,7 +315,7 @@ function showUpdate(u) {
   $("upd-bar").hidden = u.state !== "downloading";
   $("upd-fill").style.width = (u.percent || 0) + "%";
   btn.hidden = !["ready", "manual"].includes(u.state);
-  btn.textContent = u.state === "ready" ? "Reiniciar e atualizar" : "Baixar atualização";
+  btn.textContent = u.state === "ready" ? "Reiniciar e atualizar" : "Ver no GitHub";
   const detail = {
     idle: "Ainda não verificado.", checking: "Verificando…", none: "Você está na versão mais recente. ✓",
     dev: "Auto-update só funciona no app instalado (não no npm start).",
@@ -393,7 +340,6 @@ api.onUpdate(showUpdate);
   fillSettings(await api.getSettings());
   ramSync(state.s.ramGb);
   showUpdate(await api.updateState());
-  setInterval(() => state.session && refreshStatus(), 30000);
   const session = await api.session();
   if (session) enter(session);
 })();
