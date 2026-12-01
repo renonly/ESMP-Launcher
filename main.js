@@ -6,6 +6,7 @@ const fs = require("fs");
 const auth = require("./src/auth");
 const game = require("./src/game");
 const updater = require("./src/updater");
+const { autoUpdater } = require("electron-updater");
 const status = require("./src/status");
 const settings = require("./src/settings");
 const stats = require("./src/stats");
@@ -86,17 +87,40 @@ async function fallbackCheck(reason) {
   }
 }
 
+// ===== auto-update (electron-updater): baixa sozinho e instala ao clicar em "Reiniciar e atualizar" =====
+autoUpdater.autoDownload = true;
+autoUpdater.autoInstallOnAppQuit = true;   // se nao clicar, instala quando fechar o launcher
+autoUpdater.disableWebInstaller = true;
+autoUpdater.allowDowngrade = false;
+autoUpdater.logger = console;
+
+autoUpdater.on("checking-for-update", () => setUpd("checking"));
+autoUpdater.on("update-available", (i) => setUpd("downloading", { version: i.version, percent: 0 }));
+autoUpdater.on("download-progress", (p) =>
+  setUpd("downloading", { version: upd.version, percent: Math.round(p.percent || 0) }));
+autoUpdater.on("update-downloaded", (i) => setUpd("ready", { version: i.version }));
+autoUpdater.on("update-not-available", () => setUpd("none"));
+// se o auto-update falhar (ex.: release ainda sem latest.yml), cai no aviso manual com link pro GitHub
+autoUpdater.on("error", (e) => {
+  console.error("updater error:", e && e.message);
+  fallbackCheck();
+});
+
 async function checkUpdates(manual) {
   if (!app.isPackaged) { setUpd("dev"); return upd; }
-  if (upd.state === "checking") return upd;
+  if (["checking", "downloading", "ready"].includes(upd.state)) return upd;
   if (manual && Date.now() - (checkUpdates.last || 0) < 10000) return upd; // anti-spam do botao
   checkUpdates.last = Date.now();
   setUpd("checking");
-  await fallbackCheck();
+  try { await autoUpdater.checkForUpdates(); } catch { /* o evento "error" ja trata */ }
   return upd;
 }
 
 setInterval(() => checkUpdates(false), 20 * 60 * 1000);
+
+ipcMain.on("update:install", () => {
+  if (upd.state === "ready") autoUpdater.quitAndInstall(true, true); // silencioso + reabre o launcher
+});
 
 ipcMain.handle("update:state", () => upd);
 ipcMain.handle("update:check", () => checkUpdates(true));
