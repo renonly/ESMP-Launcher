@@ -70,17 +70,16 @@ const newer = (a, b) => {
 
 async function fallbackCheck(reason) {
   try {
-    // Sem a API do GitHub (limite de 60 req/h por IP, dava 403 ao spammar o botao):
-    // /releases/latest redireciona para /releases/tag/vX.Y.Z e nao tem esse limite.
-    const res = await fetch(`https://github.com/${cfg.GITHUB_REPO}/releases/latest`, {
+    // latest.yml via github.com (sem o limite da API, que dava 403 ao spammar o botao)
+    const res = await fetch(`https://github.com/${cfg.GITHUB_REPO}/releases/latest/download/latest.yml`, {
       headers: { "user-agent": "lsmp-launcher" }, signal: AbortSignal.timeout(10000),
     });
-    const m = /\/releases\/tag\/([^/?#]+)/.exec(res.url || "");
-    if (!m) return setUpd("error", { message: "Repositório sem Release pública. O repositório precisa ser público e ter uma Release publicada." });
+    if (res.status === 404) return setUpd("error", { message: "Repositório sem Release pública. O repositório precisa ser público e ter uma Release publicada." });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const tag = decodeURIComponent(m[1]);
-    if (newer(tag, app.getVersion()))
-      return setUpd("manual", { version: tag.replace(/^v/, ""), url: res.url, message: reason });
+    const ver = (/^version:\s*['"]?([\w.\-]+)/m.exec(await res.text()) || [])[1];
+    if (!ver) throw new Error("latest.yml sem version");
+    if (newer(ver, app.getVersion()))
+      return setUpd("manual", { version: ver, url: `https://github.com/${cfg.GITHUB_REPO}/releases/tag/v${ver}`, message: reason });
     setUpd("none");
   } catch (e) {
     setUpd("error", { message: "Não consegui verificar atualizações. Verifique sua internet." });
