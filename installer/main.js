@@ -28,12 +28,12 @@ const UA = { "User-Agent": "ESMP-Installer", Accept: "application/vnd.github+jso
 const send = (ch, d) => { if (win && !win.isDestroyed()) win.webContents.send(ch, d); };
 
 async function findSetup() {
-  const r = await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: UA });
-  if (!r.ok) throw new Error(`Não consegui consultar a última versão (erro ${r.status}). Tente de novo em instantes.`);
-  const rel = await r.json();
-  const a = (rel.assets || []).find((x) => /^ESMP-Launcher-Setup-.*\.exe$/i.test(x.name));
-  if (!a) throw new Error("A última versão não tem o instalador anexado.");
-  return a.browser_download_url;
+  // Evita a API do GitHub (limite de 60 req/h por IP -> erro 403). O redirect de /releases/latest nao tem limite.
+  const r = await net.fetch(`https://github.com/${REPO}/releases/latest`, { headers: { "User-Agent": "ESMP-Installer" } });
+  const m = /\/releases\/tag\/([^/?#]+)/.exec(r.url || "");
+  if (!r.ok || !m) throw new Error(`Não consegui consultar a última versão (erro ${r.status}). Tente de novo em instantes.`);
+  const tag = decodeURIComponent(m[1]);
+  return `https://github.com/${REPO}/releases/download/${tag}/ESMP-Launcher-Setup-${tag.replace(/^v/, "")}.exe`;
 }
 async function download(url, dest) {
   const res = await net.fetch(url, { headers: { "User-Agent": "ESMP-Installer" } });
