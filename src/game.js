@@ -162,7 +162,9 @@ async function play(session, s, send) {
   const loaderType = (manifest.loader?.type || "fabric").toLowerCase();
   if (!["fabric", "forge", "neoforge"].includes(loaderType))
     throw new Error(`Este pack usa ${loaderType}, mas o launcher só suporta Fabric, Forge e NeoForge.`);
-  const loader = manifest.loader?.version || ({ forge: cfg.FORGE_LOADER, neoforge: cfg.NEOFORGE_LOADER }[loaderType] || cfg.FABRIC_LOADER);
+  const forced = loaderType === "neoforge" && cfg.FORCE_NEOFORGE && cfg.NEOFORGE_LOADER;
+  const loader = forced || manifest.loader?.version || ({ forge: cfg.FORGE_LOADER, neoforge: cfg.NEOFORGE_LOADER }[loaderType] || cfg.FABRIC_LOADER);
+  send("log", `[ESMP] ${loaderType} ${loader}${forced && manifest.loader?.version !== loader ? ` (forçado; o manifesto pedia ${manifest.loader?.version})` : ""}`);
 
   const log = (m) => String(m).split(/\r?\n/).filter(Boolean).forEach((l) => send("log", l));
   send("progress", { stage: "Verificando o Java", done: 0, total: 0 });
