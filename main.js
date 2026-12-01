@@ -69,14 +69,17 @@ const newer = (a, b) => {
 
 async function fallbackCheck(reason) {
   try {
-    const res = await fetch(`https://api.github.com/repos/${cfg.GITHUB_REPO}/releases/latest`, {
+    // Sem a API do GitHub (limite de 60 req/h por IP, dava 403 ao spammar o botao):
+    // /releases/latest redireciona para /releases/tag/vX.Y.Z e nao tem esse limite.
+    const res = await fetch(`https://github.com/${cfg.GITHUB_REPO}/releases/latest`, {
       headers: { "user-agent": "lsmp-launcher" }, signal: AbortSignal.timeout(10000),
     });
-    if (res.status === 404) return setUpd("error", { message: "Repositório sem Release pública. O repositório precisa ser público e ter uma Release publicada." });
+    const m = /\/releases\/tag\/([^/?#]+)/.exec(res.url || "");
+    if (!m) return setUpd("error", { message: "Repositório sem Release pública. O repositório precisa ser público e ter uma Release publicada." });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const r = await res.json();
-    if (newer(r.tag_name, app.getVersion()))
-      return setUpd("manual", { version: r.tag_name.replace(/^v/, ""), url: r.html_url, message: reason });
+    const tag = decodeURIComponent(m[1]);
+    if (newer(tag, app.getVersion()))
+      return setUpd("manual", { version: tag.replace(/^v/, ""), url: res.url, message: reason });
     setUpd("none");
   } catch (e) {
     setUpd("error", { message: "Não consegui verificar atualizações. Verifique sua internet." });
@@ -86,6 +89,8 @@ async function fallbackCheck(reason) {
 async function checkUpdates(manual) {
   if (!app.isPackaged) { setUpd("dev"); return upd; }
   if (upd.state === "checking") return upd;
+  if (manual && Date.now() - (checkUpdates.last || 0) < 10000) return upd; // anti-spam do botao
+  checkUpdates.last = Date.now();
   setUpd("checking");
   await fallbackCheck();
   return upd;
