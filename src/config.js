@@ -7,6 +7,9 @@ module.exports = {
   MC_VERSION: "1.21.1",
   FABRIC_LOADER: "0.16.5",
   NEOFORGE_LOADER: "21.1.264", 
+  // true = o launcher usa SEMPRE o NEOFORGE_LOADER acima e ignora o loader.version que vem do manifesto da API.
+  // Deixe false para voltar a seguir o manifesto.
+  FORCE_NEOFORGE: true,
   FORGE_LOADER: "52.1.0", 
   DEFAULT_RAM_GB: 4,
   
