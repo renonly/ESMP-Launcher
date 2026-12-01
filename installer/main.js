@@ -28,12 +28,24 @@ const UA = { "User-Agent": "ESMP-Installer", Accept: "application/vnd.github+jso
 const send = (ch, d) => { if (win && !win.isDestroyed()) win.webContents.send(ch, d); };
 
 async function findSetup() {
-  // Evita a API do GitHub (limite de 60 req/h por IP -> erro 403). O redirect de /releases/latest nao tem limite.
-  const r = await net.fetch(`https://github.com/${REPO}/releases/latest`, { headers: { "User-Agent": "ESMP-Installer" } });
-  const m = /\/releases\/tag\/([^/?#]+)/.exec(r.url || "");
-  if (!r.ok || !m) throw new Error(`Não consegui consultar a última versão (erro ${r.status}). Tente de novo em instantes.`);
-  const tag = decodeURIComponent(m[1]);
-  return `https://github.com/${REPO}/releases/download/${tag}/ESMP-Launcher-Setup-${tag.replace(/^v/, "")}.exe`;
+  // 1) latest.yml da release mais recente: vai pelo github.com (sem o limite de 60 req/h da API) e le o texto, sem depender de URL final de redirect.
+  try {
+    const y = await net.fetch(`https://github.com/${REPO}/releases/latest/download/latest.yml`, { headers: { "User-Agent": "ESMP-Installer" } });
+    if (y.ok) {
+      const txt = await y.text();
+      const file = (/^path:\s*(\S+)/m.exec(txt) || [])[1]
+        || (/^\s*-?\s*url:\s*(\S+)/m.exec(txt) || [])[1];
+      if (file && /^ESMP-Launcher-Setup-.*\.exe$/i.test(file))
+        return `https://github.com/${REPO}/releases/latest/download/${file}`;
+    }
+  } catch {}
+  // 2) plano B: API do GitHub
+  const r = await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: UA });
+  if (!r.ok) throw new Error(`Não consegui consultar a última versão (erro ${r.status}). Tente de novo em instantes.`);
+  const rel = await r.json();
+  const a = (rel.assets || []).find((x) => /^ESMP-Launcher-Setup-.*\.exe$/i.test(x.name));
+  if (!a) throw new Error("A última versão não tem o instalador anexado.");
+  return a.browser_download_url;
 }
 async function download(url, dest) {
   const res = await net.fetch(url, { headers: { "User-Agent": "ESMP-Installer" } });
