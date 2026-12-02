@@ -186,7 +186,7 @@ input[type=range] { accent-color: var(--accent); padding: 0; }
 #nav { margin-left: 4px; } #nav button { padding: 8px 10px; }
 .top-right { gap: 8px; }
 .me-info b { max-width: 80px; }
-@media (max-width: 1100px) { .brand b, .me-info { display: none; } }
+@media (max-width: 1100px) { .me-info { display: none; } }
 
 .intro { position: fixed; inset: 0; z-index: 500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #0c0e0d; transition: opacity 1s ease, visibility 1s; }
 @keyframes introIn { from { opacity: 0; transform: scale(.85); } }
@@ -252,3 +252,32 @@ html.booting .app, html.booting .split { opacity: 0; }
 /* a splash (janela separada) já faz o papel da intro; sem tela dupla */
 .intro { display: none !important; }
 #bar-fill, #s-bar-fill, #upd-fill { background: linear-gradient(90deg, var(--accent-dark), var(--accent) 70%, var(--gold)); }
+
+/* ===== Menu superior v2: pílula de vidro centralizada, ícone + texto ===== */
+.topbar { height: 72px; gap: 12px; padding: 0 12px 0 26px; }
+.brand { flex: 1 1 0; }
+.brand b { font-size: 18px; font-weight: 800; letter-spacing: 6px; }
+.top-right { flex: 1 1 0; justify-content: flex-end; margin-left: 0; gap: 10px; }
+#nav { flex: none; margin: 0; gap: 4px; padding: 5px; border-radius: 14px; background: rgba(12,14,13,.72); border: 1px solid var(--line); backdrop-filter: blur(10px); }
+#nav button { padding: 8px 16px; height: 38px; border-radius: 10px; font-size: 13.5px; gap: 8px; }
+#nav button svg { width: 17px; height: 17px; }
+#nav button.active { background: rgba(var(--accent-rgb),.18); color: #fff; }
+.nav-ind { display: none; }
+/* modo compacto (opcional em Ajustes): só ícones */
+.compact #nav button { font-size: 0; gap: 0; padding: 8px 14px; } .compact #nav button svg { width: 20px; height: 20px; }
+.compact .me-info { display: none; }
+/* janela estreita: encurta o menu antes de esbarrar nas laterais */
+@media (max-width: 1000px) {
+  .brand b { display: none; }
+  #nav button { padding: 8px 11px; font-size: 13px; gap: 6px; }
+}
+.upd, .upd button, #upd-text { white-space: nowrap; }
+@media (max-width: 1200px) {
+  .upd:has(#upd-btn:not([hidden])) #upd-text { display: none; }
+}
+@media (max-width: 1000px) { .me .me-info, .me #logout { display: none; } }
+/* janela estreita + aviso de atualização na barra: o menu vira só ícones pra tudo caber */
+@media (max-width: 1200px) {
+  .topbar:has(#upd:not([hidden])) #nav button { font-size: 0; gap: 0; padding: 8px 14px; }
+  .topbar:has(#upd:not([hidden])) #nav button svg { width: 20px; height: 20px; }
+}
