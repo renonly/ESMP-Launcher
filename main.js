@@ -35,13 +35,14 @@ app.on("child-process-gone", (_e, d) => log("child-process-gone", JSON.stringify
 function createWindow() {
   win = new BrowserWindow({
     width: 1100, height: 680, minWidth: 900, minHeight: 600,
-    frame: false, backgroundColor: "#0d0e10", show: false,
+    frame: false, backgroundColor: "#07180f", show: false,
     icon: fs.existsSync(path.join(__dirname, "build", "icon.png"))
       ? path.join(__dirname, "build", "icon.png") : undefined,
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false },
   });
-  win.once("ready-to-show", () => win.show());
-  setTimeout(() => { if (win && !win.isVisible()) win.show(); }, 4000);
+  const reveal = () => { if (win && !win.isDestroyed()) { win.show(); closeSplash(); } };
+  win.once("ready-to-show", reveal);
+  setTimeout(reveal, 4000);
   win.loadFile(path.join(__dirname, "renderer", "index.html"));
   win.webContents.on("console-message", (_e, level, msg, line, src) => { if (level >= 2) log("renderer:", msg, `(${src}:${line})`); });
   win.webContents.on("render-process-gone", (_e, d) => log("render-process-gone", JSON.stringify(d)));
@@ -52,14 +53,99 @@ function createWindow() {
     if (i.type === "keyDown" && (i.key === "F12" || (i.control && i.shift && i.key.toLowerCase() === "i")))
       win.webContents.toggleDevTools();
   });
-  win.webContents.once("did-finish-load", () => setTimeout(() => checkUpdates(false), 2500));
 }
-app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+app.on("second-instance", () => {
+  const w = win && !win.isDestroyed() ? win : splash;
+  if (w && !w.isDestroyed()) { if (w.isMinimized()) w.restore(); w.focus(); }
+});
+
+// ===== splash (tela de abertura/atualização, estilo instalador do Claude) =====
+let splash = null, lastSplash = { phase: "checking" };
+let startupPhase = true, startupTimer = null, installing = false;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const iconPath = () => (fs.existsSync(path.join(__dirname, "build", "icon.png")) ? path.join(__dirname, "build", "icon.png") : undefined);
+
+function splashSend(st) {
+  lastSplash = st;
+  if (splash && !splash.isDestroyed()) splash.webContents.send("splash:state", st);
+}
+function createSplash(initial) {
+  if (initial) lastSplash = initial;
+  if (splash && !splash.isDestroyed()) return;
+  splash = new BrowserWindow({
+    width: 420, height: 370, frame: false, resizable: false, maximizable: false, minimizable: false,
+    fullscreenable: false, center: true, show: false, backgroundColor: "#eef1d6", title: "ESMP", icon: iconPath(),
+    webPreferences: { preload: path.join(__dirname, "splash-preload.js"), contextIsolation: true, nodeIntegration: false },
+  });
+  splash.once("ready-to-show", () => splash && splash.show());
+  splash.webContents.on("did-finish-load", () => splashSend(lastSplash));
+  splash.on("closed", () => { splash = null; });
+  splash.loadFile(path.join(__dirname, "renderer", "splash.html"));
+}
+function closeSplash() { if (splash && !splash.isDestroyed()) splash.close(); }
+
+// abre a janela principal (a splash só fecha quando ela estiver pronta pra aparecer)
+function finishStartup() {
+  if (!startupPhase) return;
+  startupPhase = false;
+  clearTimeout(startupTimer);
+  splashSend({ phase: "starting" });
+  createWindow();
+}
+
+// mostra "Instalando…" e só então fecha o app pro instalador trocar os arquivos
+function installNow(version) {
+  if (installing) return;
+  installing = true;
+  if (win && !win.isDestroyed()) win.hide();
+  createSplash({ phase: "installing", version });
+  splashSend({ phase: "installing", version });
+  setTimeout(() => {
+    try { autoUpdater.quitAndInstall(true, true); } // silencioso + reabre o launcher
+    catch (e) { log("quitAndInstall", e); installing = false; closeSplash(); if (win && !win.isDestroyed()) win.show(); }
+  }, 2200);
+}
+
+// reage ao estado do updater enquanto a splash de abertura está na tela
+function splashFollowsUpdate(u) {
+  if (!startupPhase) return;
+  if (u.state === "checking") splashSend({ phase: "checking" });
+  else if (u.state === "downloading")
+    splashSend({ phase: "downloading", percent: u.percent || 0, transferred: u.transferred || 0, total: u.total || 0, version: u.version });
+  else if (u.state === "ready") installNow(u.version);
+  else if (["none", "error", "manual", "dev"].includes(u.state)) finishStartup();
+}
+
+const lastVersionFile = () => userFile("last-version.txt");
+async function startup() {
+  const cur = app.getVersion();
+  let prev = "";
+  try { prev = fs.readFileSync(lastVersionFile(), "utf8").trim(); } catch {}
+  try { fs.writeFileSync(lastVersionFile(), cur); } catch {}
+
+  createSplash({ phase: "checking" });
+  if (prev && prev !== cur) { splashSend({ phase: "updated", version: cur }); await sleep(1800); }
+
+  if (!app.isPackaged) {
+    // npm start: sem auto-update. ESMP_SPLASH_DEMO=1 simula um download pra você ver a tela.
+    if (process.env.ESMP_SPLASH_DEMO) {
+      const total = 303 * 1048576;
+      splashSend({ phase: "checking" }); await sleep(1000);
+      for (let p = 0; p <= 100; p += 2) { splashSend({ phase: "downloading", percent: p, transferred: total * p / 100, total, version: "9.9.9" }); await sleep(90); }
+      splashSend({ phase: "installing" }); await sleep(1800);
+    } else await sleep(900);
+    return finishStartup();
+  }
+  // sem internet / GitHub fora do ar: não prende o usuário na splash
+  startupTimer = setTimeout(() => { if (["idle", "checking"].includes(upd.state)) finishStartup(); }, 12000);
+  checkUpdates(false);
+}
 
 let upd = { state: "idle", current: app.getVersion() };
 const setUpd = (state, extra = {}) => {
   upd = { state, current: app.getVersion(), ...extra };
   if (win && !win.isDestroyed()) win.webContents.send("update:status", upd);
+  splashFollowsUpdate(upd);
 };
 const newer = (a, b) => {
   const p = (v) => String(v).replace(/^v/, "").split(".").map((n) => parseInt(n, 10) || 0);
@@ -96,12 +182,14 @@ autoUpdater.logger = console;
 autoUpdater.on("checking-for-update", () => setUpd("checking"));
 autoUpdater.on("update-available", (i) => setUpd("downloading", { version: i.version, percent: 0 }));
 autoUpdater.on("download-progress", (p) =>
-  setUpd("downloading", { version: upd.version, percent: Math.round(p.percent || 0) }));
+  setUpd("downloading", { version: upd.version, percent: Math.round(p.percent || 0), transferred: p.transferred, total: p.total }));
 autoUpdater.on("update-downloaded", (i) => setUpd("ready", { version: i.version }));
 autoUpdater.on("update-not-available", () => setUpd("none"));
 // se o auto-update falhar (ex.: release ainda sem latest.yml), cai no aviso manual com link pro GitHub
 autoUpdater.on("error", (e) => {
   console.error("updater error:", e && e.message);
+  log("updater error", e);
+  if (startupPhase) finishStartup();
   fallbackCheck();
 });
 
@@ -118,7 +206,7 @@ async function checkUpdates(manual) {
 setInterval(() => checkUpdates(false), 20 * 60 * 1000);
 
 ipcMain.on("update:install", () => {
-  if (upd.state === "ready") autoUpdater.quitAndInstall(true, true); // silencioso + reabre o launcher
+  if (upd.state === "ready") installNow(upd.version);
 });
 
 ipcMain.handle("update:state", () => upd);
@@ -273,5 +361,5 @@ ipcMain.on("win", (_e, action) => {
   if (action === "close") win.close();
 });
 
-app.whenReady().then(createWindow);
+app.whenReady().then(startup);
 app.on("window-all-closed", () => app.quit());

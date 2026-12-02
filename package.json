@@ -1,6 +1,6 @@
 {
   "name": "esmp-launcher",
-  "version": "1.5.8",
+  "version": "1.5.9",
   "description": "ESMP",
   "main": "main.js",
   "author": "renonly",
@@ -29,18 +29,14 @@
       "icon": "build/icon.ico"
     },
     "nsis": {
-      "oneClick": false,
+      "oneClick": true,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "ESMP Launcher",
       "language": "1046",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
-      "installerSidebar": "build/installerSidebar.bmp",
-      "uninstallerSidebar": "build/installerSidebar.bmp",
-      "installerHeader": "build/installerHeader.bmp",
       "artifactName": "ESMP-Launcher-Setup-${version}.${ext}",
       "include": "build/installer.nsh"
     },
@@ -55,6 +51,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "splash-preload.js",
       "src/**/*",
       "renderer/**/*",
       "build/icon.png"

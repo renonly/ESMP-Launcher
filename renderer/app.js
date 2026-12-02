@@ -403,4 +403,4 @@ function fxTick() {
 }
 addEventListener("resize", fxResize); fxResize(); applyLookUI(); fxTick();
 
-setTimeout(() => document.documentElement.classList.remove("booting"), 2600);
+setTimeout(() => document.documentElement.classList.remove("booting"), 150);

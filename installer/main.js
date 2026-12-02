@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, net } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, net } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
@@ -11,8 +11,8 @@ if (!app.requestSingleInstanceLock()) app.quit();
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 800, height: 480, resizable: false, maximizable: false, frame: false, show: false,
-    backgroundColor: "#0d0e10", title: "Instalar ESMP",
+    width: 420, height: 370, resizable: false, maximizable: false, minimizable: true, fullscreenable: false, frame: false, show: false, center: true,
+    backgroundColor: "#eef1d6", title: "Instalar ESMP",
     icon: path.join(__dirname, "build", "icon.png"),
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false },
   });
@@ -59,24 +59,16 @@ async function download(url, dest) {
     if (done) break;
     got += value.length;
     if (!out.write(value)) await new Promise((ok) => out.once("drain", ok));
-    send("progress", total ? got / total : 0);
+    send("progress", { got, total });
   }
   await new Promise((ok) => out.end(ok));
 }
 
-ipcMain.handle("defaultDir", () => defaultDir());
-ipcMain.handle("chooseDir", async () => {
-  const r = await dialog.showOpenDialog(win, { title: "Onde instalar o ESMP?", properties: ["openDirectory", "createDirectory"] });
-  if (r.canceled || !r.filePaths[0]) return null;
-  const p = r.filePaths[0];
-  return path.basename(p).toLowerCase() === PRODUCT.toLowerCase() ? p : path.join(p, PRODUCT);
-});
-
-ipcMain.handle("install", async (_e, dir) => {
-  dir = String(dir || "").trim().replace(/[\\/]+$/, "");
-  if (!/^[a-zA-Z]:\\/.test(dir) || /["&|^%<>]/.test(dir)) return { ok: false, error: "Pasta inválida. Use um caminho como C:\\Games\\ESMP (sem & % ^ | < >)." };
+ipcMain.handle("install", async () => {
+  const dir = defaultDir();
+  if (!/^[a-zA-Z]:\\/.test(dir) || /["&|^%<>]/.test(dir)) return { ok: false, error: "O caminho de instalação do seu usuário tem caracteres que o instalador não aceita." };
   try { fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK); }
-  catch { return { ok: false, error: "Sem permissão pra instalar nessa pasta. Escolha outra." }; }
+  catch { return { ok: false, error: "Sem permissão pra instalar na pasta padrão do Windows. Tente executar de novo." }; }
   const exe = path.join(os.tmpdir(), `esmp-setup-${Date.now()}.exe`);
   try {
     send("phase", "download");
@@ -95,8 +87,8 @@ ipcMain.handle("install", async (_e, dir) => {
   });
 });
 
-ipcMain.handle("launch", async (_e, dir) => {
-  const main = path.join(String(dir), `${PRODUCT}.exe`);
+ipcMain.handle("launch", async () => {
+  const main = path.join(defaultDir(), `${PRODUCT}.exe`);
   if (fs.existsSync(main)) await shell.openPath(main);
   app.quit();
 });
