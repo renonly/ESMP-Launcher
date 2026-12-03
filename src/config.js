@@ -12,7 +12,7 @@ module.exports = {
   FORCE_NEOFORGE: true,
   FORGE_LOADER: "52.1.0", 
   // Conecta no servidor assim que o jogo carregar (antes era um botão em Ajustes).
-  AUTO_CONNECT: true,
+  AUTO_CONNECT: false,
   DEFAULT_RAM_GB: 4,
   
   MANAGED_DIRS: ["mods", "resourcepacks", "shaderpacks"],
