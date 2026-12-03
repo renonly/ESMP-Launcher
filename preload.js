@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld("lsmp", {
   login: inv("auth:login"),
   register: inv("auth:register"),
   logout: inv("auth:logout"),
+  changePassword: inv("auth:changePassword"),
   play: inv("game:play"),
   stop: inv("game:stop"),
   sync: inv("game:sync"),

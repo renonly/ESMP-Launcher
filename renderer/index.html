@@ -97,104 +97,186 @@
         <pre id="log" class="log"></pre>
       </section>
 
-      <section class="view panel" data-view="settings" hidden>
-        <h2>Ajustes</h2>
-        <div class="subtabs" id="subtabs">
-          <button data-sub="game" class="active">Jogo</button>
-          <button data-sub="java">Java</button>
-          <button data-sub="look">Aparência</button>
-          <button data-sub="launcher">Launcher</button>
-        </div>
+      <section class="view panel settings" data-view="settings" hidden>
+        <aside class="sx-side">
+          <h2>Ajustes</h2>
+          <nav id="subtabs" class="sx-nav">
+            <button data-sub="game" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>Jogo</button>
+            <button data-sub="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Conta</button>
+            <button data-sub="java"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>Java</button>
+            <button data-sub="look"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>Aparência</button>
+            <button data-sub="launcher"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12M3 7l9 5 9-5"/></svg>Launcher</button>
+          </nav>
+        </aside>
 
-        <div class="sub-pane" data-pane="game">
-          <div class="group" id="grp-pack">
-            <h3>Arquivos do pack</h3>
-            <p class="note" id="s-pack-info">Carregando…</p>
-            <div class="btn-row">
-              <button id="s-check" class="solid small">Verificar atualizações</button>
-              <button id="s-repair" class="outline small" title="Baixa todos os arquivos do pack de novo">Reparar arquivos</button>
-              <button class="outline small" data-open-dir>Abrir pasta do jogo</button>
+        <div class="sx-main">
+          <!-- ===== JOGO ===== -->
+          <div class="sub-pane" data-pane="game">
+            <div class="sx-card" id="grp-pack">
+              <header><h3>Arquivos do pack</h3><p class="note" id="s-pack-info">Carregando…</p></header>
+              <div class="btn-row">
+                <button id="s-check" class="solid small">Verificar atualizações</button>
+                <button id="s-repair" class="outline small" title="Baixa todos os arquivos do pack de novo">Reparar arquivos</button>
+                <button class="outline small" data-open-dir>Abrir pasta do jogo</button>
+              </div>
+              <div class="mini-progress" id="s-progress" hidden>
+                <div class="progress-text"><span id="s-stage"></span><span id="s-file"></span></div>
+                <div class="bar"><div id="s-bar-fill"></div></div>
+              </div>
+              <p id="s-sync-error" class="error" role="alert"></p>
+              <div class="sx-sep"></div>
+              <div class="sx-row">
+                <div class="sx-txt"><b>Desinstalar Minecraft</b><span>Remove os arquivos do jogo deste computador. Você escolhe se mantém seus mundos e capturas.</span></div>
+                <button id="s-uninstall" class="danger small">Desinstalar</button>
+              </div>
             </div>
-            <div class="danger-zone">
-              <p class="note">Remove os arquivos do jogo deste computador. Você escolhe se mantém seus mundos e capturas.</p>
-              <button id="s-uninstall" class="danger small">Desinstalar Minecraft</button>
-            </div>
-            <div class="mini-progress" id="s-progress" hidden>
-              <div class="progress-text"><span id="s-stage"></span><span id="s-file"></span></div>
-              <div class="bar"><div id="s-bar-fill"></div></div>
-            </div>
-            <p id="s-sync-error" class="error" role="alert"></p>
-          </div>
-          <div class="group">
-            <h3>Memória</h3>
-            <label class="ram wide" for="s-ram"><span>RAM para o jogo: <b id="s-ram-val">4</b> GB <small id="s-ram-hint"></small></span>
-              <input id="s-ram" type="range" min="2" max="16" step="1" value="4" /></label>
-          </div>
-          <div class="group">
-            <h3>Tela</h3>
-            <label class="switch"><input id="s-fullscreen" type="checkbox" /><span>Abrir em tela cheia</span></label>
-            <div class="two">
-              <label>Largura<input id="s-width" type="number" min="0" placeholder="Auto" /></label>
-              <label>Altura<input id="s-height" type="number" min="0" placeholder="Auto" /></label>
-            </div>
-          </div>
-          <div class="group">
-            <h3>Ao abrir o jogo</h3>
-            <label>O que fazer com o launcher
-              <select id="s-onlaunch"><option value="minimize">Minimizar</option><option value="keep">Manter aberto</option><option value="quit">Fechar o launcher</option></select>
-            </label>
-          </div>
-        </div>
 
-        <div class="sub-pane" data-pane="java" hidden>
-          <div class="group">
-            <h3>Java</h3>
-            <label>Caminho do Java (opcional)
-              <div class="inline"><input id="s-java" placeholder="Automático: usa o Java do sistema ou baixa um sozinho" />
-                <button id="java-browse" class="outline">Procurar…</button>
-                <button id="java-detect" class="outline">Detectar</button></div>
-            </label>
-            <div id="java-list" class="chips-list"></div>
-          </div>
-          <div class="group">
-            <h3>Desempenho</h3>
-            <label>Otimização da JVM
-              <select id="s-preset"><option value="g1">Recomendado (G1GC otimizado)</option><option value="none">Nenhuma</option></select>
-            </label>
-            <label>Argumentos extras da JVM (opcional)<input id="s-jvm" placeholder="-Dfoo=bar" /></label>
-          </div>
-        </div>
+            <div class="sx-card">
+              <header><h3>Memória</h3><p class="note">Quanto de RAM o Minecraft pode usar. Mais RAM ajuda com mods e shaders, mas não exagere.</p></header>
+              <label class="ram" for="s-ram"><span>RAM para o jogo: <b id="s-ram-val">4</b> GB <small id="s-ram-hint"></small></span>
+                <input id="s-ram" type="range" min="2" max="16" step="1" value="4" /></label>
+              <div class="chip-row" id="ram-chips">
+                <button class="outline small" data-ram="4">4 GB</button>
+                <button class="outline small" data-ram="6">6 GB</button>
+                <button class="outline small" data-ram="8">8 GB</button>
+                <button class="outline small" data-ram="12">12 GB</button>
+              </div>
+            </div>
 
-        <div class="sub-pane" data-pane="look" hidden>
-          <div class="group">
-            <h3>Efeitos</h3>
-            <label class="switch"><input id="s-aurora" type="checkbox" /><span>Fundo animado (aurora)</span></label>
-            <label class="switch"><input id="s-particles" type="checkbox" /><span>Partículas flutuantes</span></label>
-            <label class="switch"><input id="s-anim" type="checkbox" /><span>Animações da interface</span></label>
-          </div>
-          <div class="group">
-            <h3>Layout</h3>
-            <label class="switch"><input id="s-compact" type="checkbox" /><span>Menu superior compacto (só ícones)</span></label>
-            <label>Intensidade do vidro <input id="s-glass" type="range" min="40" max="95" step="5" value="75" /></label>
-          </div>
-        </div>
+            <div class="sx-card">
+              <header><h3>Tela</h3></header>
+              <label class="switch sx-row"><span class="sx-txt"><b>Abrir em tela cheia</b><span>O jogo já começa ocupando a tela toda.</span></span><input id="s-fullscreen" type="checkbox" /></label>
+              <div class="two">
+                <label>Largura<input id="s-width" type="number" min="0" placeholder="Auto" /></label>
+                <label>Altura<input id="s-height" type="number" min="0" placeholder="Auto" /></label>
+              </div>
+            </div>
 
-        <div class="sub-pane" data-pane="launcher" hidden>
-          <div class="group">
-            <h3>Geral</h3>
-            <label class="switch"><input id="s-startup" type="checkbox" /><span>Abrir o launcher ao ligar o computador</span></label>
-            <div class="toolbar">
-              <button class="outline" data-open-dir>Pasta do jogo</button>
-              <button id="open-data" class="outline">Pasta de dados</button>
-              <button id="open-log" class="outline">Ver log do launcher</button>
-              <button id="reset-settings" class="outline">Restaurar padrões</button>
+            <div class="sx-card">
+              <header><h3>Ao abrir o jogo</h3></header>
+              <div class="sx-row">
+                <div class="sx-txt"><b>O que fazer com o launcher</b><span>Depois que o Minecraft abrir.</span></div>
+                <select id="s-onlaunch"><option value="minimize">Minimizar</option><option value="keep">Manter aberto</option><option value="quit">Fechar o launcher</option></select>
+              </div>
+              <label class="switch sx-row"><span class="sx-txt"><b>Entrar direto no servidor</b><span>Conecta no ESMP assim que o jogo carregar.</span></span><input id="s-autoconnect" type="checkbox" /></label>
+              <label class="switch sx-row"><span class="sx-txt"><b>Mostrar o Console ao iniciar</b><span>Abre a aba Console pra acompanhar o log do jogo.</span></span><input id="s-openconsole" type="checkbox" /></label>
             </div>
           </div>
-          <div class="group">
-            <h3>Atualizações do launcher</h3>
-            <p class="note" id="about"></p>
-            <p class="note" id="upd-detail"></p>
-            <div class="toolbar"><button id="upd-check" class="outline">Verificar atualizações</button></div>
+
+          <!-- ===== CONTA ===== -->
+          <div class="sub-pane" data-pane="account" hidden>
+            <div class="sx-card profile">
+              <div class="avatar lg" id="acc-avatar">?</div>
+              <div class="profile-info">
+                <b id="acc-name">—</b>
+                <span class="note">Conta do servidor ESMP</span>
+                <button id="acc-uuid" class="uuid" title="Clique para copiar o UUID"><code id="acc-uuid-text">—</code><span>Copiar</span></button>
+              </div>
+            </div>
+
+            <div class="sx-card">
+              <header><h3>Alterar senha</h3><p class="note">Use uma senha que você não usa em outros lugares.</p></header>
+              <label>Senha atual<input id="pw-cur" type="password" autocomplete="current-password" /></label>
+              <div class="two">
+                <label>Nova senha<input id="pw-new" type="password" autocomplete="new-password" /></label>
+                <label>Repita a nova senha<input id="pw-new2" type="password" autocomplete="new-password" /></label>
+              </div>
+              <div class="pw-meter" id="pw-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+              <p class="note" id="pw-hint">Mínimo de 6 caracteres.</p>
+              <p id="pw-msg" class="error" role="alert"></p>
+              <div class="btn-row"><button id="pw-save" class="solid small">Salvar nova senha</button></div>
+            </div>
+
+            <div class="sx-card">
+              <header><h3>Sessão</h3></header>
+              <div class="sx-row">
+                <div class="sx-txt"><b>Sair da conta</b><span>Seu login fica salvo (criptografado) só neste computador. Sair apaga ele daqui.</span></div>
+                <button id="acc-logout" class="outline small">Sair</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== JAVA ===== -->
+          <div class="sub-pane" data-pane="java" hidden>
+            <div class="sx-card">
+              <header><h3>Java</h3><p class="note">Normalmente não precisa mexer: o launcher usa o Java do sistema ou baixa um sozinho.</p></header>
+              <label>Caminho do Java (opcional)
+                <div class="inline"><input id="s-java" placeholder="Automático" />
+                  <button id="java-browse" class="outline">Procurar…</button>
+                  <button id="java-detect" class="outline">Detectar</button></div>
+              </label>
+              <div id="java-list" class="chips-list"></div>
+            </div>
+            <div class="sx-card">
+              <header><h3>Desempenho</h3></header>
+              <label>Otimização da JVM
+                <select id="s-preset"><option value="g1">Recomendado (G1GC otimizado)</option><option value="none">Nenhuma</option></select>
+              </label>
+              <label>Argumentos extras da JVM (opcional)<input id="s-jvm" placeholder="-Dfoo=bar" /></label>
+            </div>
+          </div>
+
+          <!-- ===== APARÊNCIA ===== -->
+          <div class="sub-pane" data-pane="look" hidden>
+            <div class="sx-card">
+              <header><h3>Fundo</h3><p class="note">Use uma imagem sua no lugar do fundo padrão.</p></header>
+              <div class="bg-preview" id="bg-preview"><span>Fundo padrão</span></div>
+              <div class="btn-row">
+                <button id="bg-choose" class="outline small">Escolher imagem…</button>
+                <button id="bg-clear" class="ghost small">Voltar ao padrão</button>
+              </div>
+              <label>Desfoque: <b id="bg-blur-val">6</b> px<input id="s-bgblur" type="range" min="0" max="30" step="1" /></label>
+              <label>Escurecer: <b id="bg-dim-val">55</b>%<input id="s-bgdim" type="range" min="0" max="90" step="5" /></label>
+            </div>
+            <div class="sx-card">
+              <header><h3>Efeitos</h3></header>
+              <label class="switch sx-row"><span class="sx-txt"><b>Fundo animado (aurora)</b></span><input id="s-aurora" type="checkbox" /></label>
+              <label class="switch sx-row"><span class="sx-txt"><b>Partículas flutuantes</b></span><input id="s-particles" type="checkbox" /></label>
+              <label class="switch sx-row"><span class="sx-txt"><b>Animações da interface</b><span>Desligar deixa o launcher mais leve em PCs fracos.</span></span><input id="s-anim" type="checkbox" /></label>
+            </div>
+            <div class="sx-card">
+              <header><h3>Layout</h3></header>
+              <label class="switch sx-row"><span class="sx-txt"><b>Menu superior compacto</b><span>Mostra só os ícones.</span></span><input id="s-compact" type="checkbox" /></label>
+              <label>Intensidade do vidro <input id="s-glass" type="range" min="40" max="95" step="5" value="75" /></label>
+            </div>
+          </div>
+
+          <!-- ===== LAUNCHER ===== -->
+          <div class="sub-pane" data-pane="launcher" hidden>
+            <div class="sx-card">
+              <header><h3>Geral</h3></header>
+              <label class="switch sx-row"><span class="sx-txt"><b>Abrir ao ligar o computador</b><span>Só funciona no app instalado.</span></span><input id="s-startup" type="checkbox" /></label>
+              <div class="btn-row">
+                <button class="outline small" data-open-dir>Pasta do jogo</button>
+                <button id="open-data" class="outline small">Pasta de dados</button>
+                <button id="open-log" class="outline small">Ver log do launcher</button>
+              </div>
+            </div>
+            <div class="sx-card">
+              <header><h3>Seu tempo no ESMP</h3></header>
+              <div class="stat-row">
+                <div class="stat"><b id="st-time">—</b><span>jogados</span></div>
+                <div class="stat"><b id="st-launch">—</b><span>vezes aberto</span></div>
+                <div class="stat"><b id="st-last">—</b><span>última vez</span></div>
+              </div>
+            </div>
+            <div class="sx-card">
+              <header><h3>Atualizações do launcher</h3><p class="note" id="about"></p></header>
+              <p class="note" id="upd-detail"></p>
+              <div class="btn-row"><button id="upd-check" class="outline small">Verificar atualizações</button></div>
+            </div>
+            <div class="sx-card">
+              <header><h3>Suporte</h3></header>
+              <div class="sx-row">
+                <div class="sx-txt"><b>Copiar informações do sistema</b><span>Versão, sistema e memória. Cole no suporte se precisar de ajuda.</span></div>
+                <button id="copy-diag" class="outline small">Copiar</button>
+              </div>
+              <div class="sx-sep"></div>
+              <div class="sx-row">
+                <div class="sx-txt"><b>Restaurar padrões</b><span>Volta todos os ajustes ao original. Sua conta e o jogo não são afetados.</span></div>
+                <button id="reset-settings" class="outline small">Restaurar</button>
+              </div>
+            </div>
           </div>
         </div>
       </section>

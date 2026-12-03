@@ -6,12 +6,12 @@ const API_URL = RAW_API_URL.replace(/\/+$/, "");
 
 const file = () => path.join(app.getPath("userData"), "session.bin");
 
-async function call(route, body) {
+async function call(route, body, token) {
   let res;
   try {
     res = await fetch(`${API_URL}${route}`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(15000),
     });
@@ -59,8 +59,25 @@ async function register(username, password) {
   return s;
 }
 
+// Troca a senha da conta logada. A API precisa ter a rota POST /auth/change-password
+// recebendo { username, password (atual), newPassword } e respondendo { ok: true } (ou uma sessão nova).
+async function changePassword(current, next) {
+  const s = load();
+  if (!s) throw new Error("Faça login primeiro.");
+  let r;
+  try {
+    r = await call("/auth/change-password", { username: s.username, password: current, newPassword: next }, s.token);
+  } catch (e) {
+    if (/^API não encontrada/.test(e.message))
+      throw new Error("O servidor ainda não tem a troca de senha ativada. Fale com a administração.");
+    throw e;
+  }
+  if (r && r.token) save({ ...s, ...r });
+  return true;
+}
+
 function logout() {
   try { fs.unlinkSync(file()); } catch {}
 }
 
-module.exports = { login, register, logout, load };
+module.exports = { login, register, logout, load, changePassword };

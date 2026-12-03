@@ -23,7 +23,7 @@ function go(tab) {
   document.querySelectorAll(".view").forEach((v) => (v.hidden = v.dataset.view !== tab));
   if (tab === "news") loadNews();
   if (tab === "shots") loadShots();
-  if (tab === "settings") loadPackChip().then(renderSettingsPackInfo);
+  if (tab === "settings") { loadPackChip().then(renderSettingsPackInfo); loadStats(); }
 }
 $("nav").onclick = (e) => { const b = e.target.closest("button"); if (b) go(b.dataset.tab); };
 document.addEventListener("click", (e) => {
@@ -61,17 +61,29 @@ async function submitAuth() {
 }
 $("auth-submit").onclick = submitAuth;
 ["u", "p", "p2"].forEach((id) => $(id).addEventListener("keydown", (e) => e.key === "Enter" && submitAuth()));
-$("logout").onclick = async () => { await api.logout(); state.session = null; $("app").hidden = true; $("auth").hidden = false; };
+const doLogout = async () => { await api.logout(); state.session = null; $("app").hidden = true; $("auth").hidden = false; };
+$("logout").onclick = doLogout;
 
 function enter(session) {
   state.session = session;
   $("auth").hidden = true; $("app").hidden = false;
   $("who").textContent = session.username;
   $("avatar").textContent = session.username[0].toUpperCase();
+  fillAccount();
   go("play"); loadPackChip(); refreshInstalled();
 }
 
-function applyLook() {}
+function applyLook(s) {
+  if (!s) return;
+  const bg = $("bg"), veil = document.querySelector(".veil"), has = !!s.bgUrl;
+  bg.style.backgroundImage = has ? `url("${s.bgUrl}")` : "";
+  bg.style.filter = has ? `blur(${s.bgBlur}px)` : "";
+  bg.style.transform = has && s.bgBlur ? "scale(1.06)" : "";
+  veil.style.background = has ? `rgba(9,11,10,${s.bgDim / 100})` : "";
+  const pv = $("bg-preview");
+  if (pv) { pv.style.backgroundImage = has ? `url("${s.bgUrl}")` : ""; pv.classList.toggle("has", has); }
+  if ($("s-bgblur")) { $("s-bgblur").value = s.bgBlur; $("bg-blur-val").textContent = s.bgBlur; $("s-bgdim").value = s.bgDim; $("bg-dim-val").textContent = s.bgDim; }
+}
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 function mdInline(text, parent) {
@@ -237,7 +249,7 @@ api.on("log", (l) => {
   if (logEl.textContent.length > 300000) logEl.textContent = logEl.textContent.slice(-200000);
   logEl.scrollTop = logEl.scrollHeight;
 });
-api.on("started", () => { setBusy(false); setRunning(true); $("progress").hidden = true; $("s-progress").hidden = true; });
+api.on("started", () => { if (state.s && state.s.openConsole) go("console"); setBusy(false); setRunning(true); $("progress").hidden = true; $("s-progress").hidden = true; });
 api.on("closed", (code) => {
   setRunning(false); setBusy(false); refreshInstalled();
   if (code) { $("game-error").textContent = `O jogo fechou com erro (código ${code}). Veja a aba Console.`; }
@@ -262,6 +274,7 @@ function fillSettings(s) {
   $("s-onlaunch").value = s.onLaunch; $("s-java").value = s.javaPath;
   $("s-preset").value = s.jvmPreset; $("s-jvm").value = s.jvmArgs;
   $("s-startup").checked = s.launchAtStartup;
+  $("s-autoconnect").checked = s.autoConnect; $("s-openconsole").checked = s.openConsole;
   applyLook(s);
 }
 const save = debounce(async (patch) => { fillSettingsLight(await api.setSettings(patch)); }, 250);
@@ -272,6 +285,7 @@ function ramSync(v) {
   $("s-ram").value = v; $("s-ram-val").textContent = v;
   set({ ramGb: Number(v) });
   const rec = Math.max(2, Math.min(8, Math.floor(state.cfg.totalRam / 2)));
+  document.querySelectorAll("#ram-chips button").forEach((b) => b.classList.toggle("on", b.dataset.ram === String(v)));
   $("s-ram-hint").textContent = Number(v) > state.cfg.totalRam * 0.75 ? "(muito alto pro seu PC)" : `(recomendado: ${rec} GB)`;
 }
 $("s-ram").oninput = (e) => ramSync(e.target.value);
@@ -296,6 +310,75 @@ $("java-detect").onclick = async () => {
     b.onclick = () => { $("s-java").value = j.path; set({ javaPath: j.path }); toast(`Java ${j.major} selecionado`); };
     return b;
   }));
+};
+
+$("s-autoconnect").onchange = (e) => set({ autoConnect: e.target.checked });
+$("s-openconsole").onchange = (e) => set({ openConsole: e.target.checked });
+$("ram-chips").onclick = (e) => { const b = e.target.closest("button[data-ram]"); if (b) ramSync(Math.min(b.dataset.ram, state.cfg.maxRam)); };
+
+// ----- conta -----
+function fillAccount() {
+  const u = state.session; if (!u) return;
+  $("acc-name").textContent = u.username; $("acc-avatar").textContent = u.username[0].toUpperCase();
+  $("acc-uuid-text").textContent = u.uuid || "—";
+  ["pw-cur", "pw-new", "pw-new2"].forEach((id) => ($(id).value = ""));
+  $("pw-msg").textContent = ""; pwMeter("");
+}
+$("acc-uuid").onclick = () => { if (state.session?.uuid) { api.copy(state.session.uuid); toast("UUID copiado!"); } };
+$("acc-logout").onclick = doLogout;
+function pwScore(p) {
+  if (!p) return 0;
+  let n = 0;
+  if (p.length >= 6) n++;
+  if (p.length >= 10) n++;
+  if (/[a-z]/.test(p) && /[A-Z]/.test(p)) n++;
+  if (/\d/.test(p) && /[^\w\s]|_/.test(p)) n++;
+  return Math.max(p.length ? 1 : 0, n);
+}
+function pwMeter(p) { $("pw-meter").dataset.lvl = pwScore(p); }
+$("pw-new").oninput = (e) => pwMeter(e.target.value);
+$("pw-save").onclick = async () => {
+  const cur = $("pw-cur").value, n1 = $("pw-new").value, n2 = $("pw-new2").value, msg = $("pw-msg");
+  const fail = (t) => { msg.className = "error"; msg.textContent = t; };
+  if (!cur || !n1 || !n2) return fail("Preencha todos os campos.");
+  if (n1.length < 6) return fail("A nova senha precisa ter pelo menos 6 caracteres.");
+  if (n1 !== n2) return fail("As senhas novas não são iguais.");
+  if (n1 === cur) return fail("A nova senha precisa ser diferente da atual.");
+  $("pw-save").disabled = true; msg.textContent = "";
+  const r = await api.changePassword(cur, n1);
+  $("pw-save").disabled = false;
+  if (!r.ok) return fail(r.error);
+  ["pw-cur", "pw-new", "pw-new2"].forEach((id) => ($(id).value = "")); pwMeter("");
+  msg.className = "error ok"; msg.textContent = "Senha alterada com sucesso!";
+  toast("Senha alterada!");
+};
+["pw-cur", "pw-new", "pw-new2"].forEach((id) => $(id).addEventListener("keydown", (e) => e.key === "Enter" && $("pw-save").click()));
+
+// ----- aparência: fundo -----
+$("bg-choose").onclick = async () => { const s = await api.chooseBg(); if (s) { fillSettingsLight(s); toast("Fundo atualizado!"); } };
+$("bg-clear").onclick = async () => { fillSettingsLight(await api.clearBg()); toast("Fundo padrão restaurado."); };
+$("s-bgblur").oninput = (e) => set({ bgBlur: +e.target.value });
+$("s-bgdim").oninput = (e) => set({ bgDim: +e.target.value });
+
+// ----- launcher: estatísticas e diagnóstico -----
+async function loadStats() {
+  try {
+    const st = await api.stats();
+    $("st-time").textContent = st.playMs ? fmtHours(st.playMs) : "0 min";
+    $("st-launch").textContent = st.launches;
+    $("st-last").textContent = st.last ? fmtDate(st.last) : "—";
+  } catch {}
+}
+$("copy-diag").onclick = () => {
+  const c = state.cfg, p = state.pack;
+  api.copy([
+    `${c.name} Launcher v${c.version}${c.packaged ? "" : " (dev)"}`,
+    `Sistema: ${navigator.userAgent.match(/\(([^)]+)\)/)?.[1] || navigator.platform}`,
+    `RAM do PC: ${c.totalRam} GB | RAM do jogo: ${state.s.ramGb} GB`,
+    `Minecraft: ${c.mc}${p ? ` | Pack: v${p.version}` : ""}`,
+    `Java: ${state.s.javaPath || "automático"} | JVM: ${state.s.jvmPreset}`,
+  ].join("\n"));
+  toast("Informações copiadas!");
 };
 
 const UPD_TEXT = {

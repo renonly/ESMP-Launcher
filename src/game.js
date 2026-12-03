@@ -195,7 +195,7 @@ async function play(session, s, send) {
     version: fabricId ? { number: mc, type: "release", custom: fabricId } : { number: mc, type: "release" },
     ...(forgeInstaller ? { forge: forgeInstaller } : {}),
     memory: { max: `${s.ramGb}G`, min: `${Math.max(1, Math.min(2, s.ramGb))}G` },
-    server: { host: cfg.SERVER_HOST, port: cfg.SERVER_PORT },
+    ...(s.autoConnect ? { server: { host: cfg.SERVER_HOST, port: cfg.SERVER_PORT } } : {}),
   };
   if (java !== "java") opts.javaPath = java;
   opts.detached = false;

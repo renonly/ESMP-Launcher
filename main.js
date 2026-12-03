@@ -226,6 +226,7 @@ ipcMain.handle("auth:session", () => auth.load());
 ipcMain.handle("auth:login", wrap(auth.login));
 ipcMain.handle("auth:register", wrap(auth.register));
 ipcMain.handle("auth:logout", () => auth.logout());
+ipcMain.handle("auth:changePassword", wrap(auth.changePassword));
 
 ipcMain.handle("config", () => ({
   name: cfg.SERVER_NAME, mc: cfg.MC_VERSION, host: cfg.SERVER_HOST, port: cfg.SERVER_PORT,
