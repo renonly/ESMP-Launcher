@@ -1,3 +1,17 @@
+// No Windows o java.exe abre uma janela de console preta. Esse patch precisa rodar ANTES dos outros
+// require: o minecraft-launcher-core guarda a função spawn no momento em que é carregado.
+if (process.platform === "win32") {
+  const cp = require("child_process");
+  if (!cp.spawn.__esmpHidden) {
+    const orig = cp.spawn;
+    cp.spawn = function (cmd, args, options) {
+      if (args && !Array.isArray(args)) { options = args; args = undefined; }
+      const o = { ...(options || {}), windowsHide: true };
+      return args ? orig.call(this, cmd, args, o) : orig.call(this, cmd, o);
+    };
+    cp.spawn.__esmpHidden = true;
+  }
+}
 const { Client } = require("minecraft-launcher-core");
 const fs = require("fs");
 const path = require("path");
@@ -7,17 +21,6 @@ const cfg = require("./config");
 const updater = require("./updater");
 const { neoJvmArgs, tailLogs } = require("./neoargs");
 const managedJava = require("./java");
-
-// No Windows o java.exe abre uma janela de console preta. Esconde para todo processo que o launcher inicia.
-if (process.platform === "win32" && !require("child_process").spawn.__esmpHidden) {
-  const cp = require("child_process"), orig = cp.spawn;
-  cp.spawn = function (cmd, args, options) {
-    if (args && !Array.isArray(args)) { options = args; args = undefined; }
-    const o = { ...(options || {}), windowsHide: true };
-    return args ? orig.call(this, cmd, args, o) : orig.call(this, cmd, o);
-  };
-  cp.spawn.__esmpHidden = true;
-}
 
 const gameDir = () => path.join(app.getPath("userData"), "instance");
 
@@ -72,7 +75,7 @@ async function ensureNeoForge(root, loader, javaPath, log) {
   const prof = path.join(root, "launcher_profiles.json");
   if (!fs.existsSync(prof)) fs.writeFileSync(prof, JSON.stringify({ profiles: {} }));
   await new Promise((resolve, reject) => {
-    const p = spawn(javaPath || "java", ["-jar", dest, "--installClient", root], { cwd: root });
+    const p = spawn(javaPath || "java", ["-jar", dest, "--installClient", root], { cwd: root, windowsHide: true });
     p.stdout.on("data", log); p.stderr.on("data", log);
     p.on("error", () => reject(new Error("Não consegui rodar o instalador do NeoForge (Java ok?).")));
     p.on("close", (c) => (c === 0 ? resolve() : reject(new Error(`Instalador do NeoForge falhou (código ${c}). Veja a aba Console.`))));
@@ -80,6 +83,12 @@ async function ensureNeoForge(root, loader, javaPath, log) {
   if (!fs.existsSync(path.join(root, "versions", id, `${id}.json`)))
     throw new Error("NeoForge instalado, mas o perfil não foi encontrado. Veja a aba Console.");
   return id;
+}
+
+function winJavaw(p) {
+  if (p === "java") return "javaw";
+  const w = p.replace(/java(\.exe)?$/i, "javaw.exe");
+  return w !== p && fs.existsSync(w) ? w : p;
 }
 
 function requiredJava(mc) {
@@ -208,7 +217,9 @@ async function play(session, s, send) {
     memory: { max: `${s.ramGb}G`, min: `${Math.max(1, Math.min(2, s.ramGb))}G` },
     ...(cfg.AUTO_CONNECT ? { server: { host: cfg.SERVER_HOST, port: cfg.SERVER_PORT } } : {}),
   };
-  if (java !== "java") opts.javaPath = java;
+  // javaw.exe não tem console nenhum (o java.exe abre uma janela preta no Windows). A saída continua chegando no launcher.
+  const javaExe = process.platform === "win32" ? winJavaw(java) : java;
+  if (javaExe !== "java") opts.javaPath = javaExe;
   opts.detached = false;
   const neoArgs = loaderType === "neoforge" ? neoJvmArgs(root, fabricId, log) : [];
   const extra = [...neoArgs, ...(PRESETS[s.jvmPreset] || []), ...s.jvmArgs.split(/\s+/).filter(Boolean)];
