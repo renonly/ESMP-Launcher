@@ -186,12 +186,19 @@ function renderSettingsPackInfo() {
     : p.updateAvailable ? `Atualização disponível: v${p.version} (${p.pendingCount} arquivo(s), ${fmtSize(p.pendingSize)}).`
     : bad ? `Pack v${p.version}: ${bad} arquivo(s) faltando ou desatualizado(s).` : `Pack v${p.version} em dia. ${p.files.length} arquivos instalados.`;
 }
+// Aviso de "sem conexão" na tela principal, com o botão de tentar de novo.
+let offlineRetry = null;
+function showOffline(retry) { offlineRetry = retry; $("game-error").textContent = ""; $("offline").hidden = false; $("progress").hidden = true; }
+function hideOffline() { $("offline").hidden = true; }
+$("offline-retry").onclick = () => { const fn = offlineRetry; hideOffline(); if (fn) fn(); };
 async function runSync(force, installing) {
   if (state.busy) return;
+  hideOffline();
   setBusy(true); $("game-error").textContent = "";  $("s-sync-error").textContent = "";
   const r = await api.sync(force);
   setBusy(false);
-  if (!r.ok) { $("game-error").textContent = r.error; $("s-sync-error").textContent = r.error; }
+  if (!r.ok && r.offline) showOffline(() => runSync(force, installing));
+  else if (!r.ok) { $("game-error").textContent = r.error; $("s-sync-error").textContent = r.error; }
   else toast(installing ? "Minecraft instalado! Clique em Jogar." : force ? "Arquivos reparados!" : "Pack verificado e atualizado!");
   loadPack(); refreshInstalled();
 }
@@ -249,7 +256,7 @@ api.on("log", (l) => {
   if (logEl.textContent.length > 300000) logEl.textContent = logEl.textContent.slice(-200000);
   logEl.scrollTop = logEl.scrollHeight;
 });
-api.on("started", () => { if (state.s && state.s.openConsole) go("console"); setBusy(false); setRunning(true); $("progress").hidden = true; $("s-progress").hidden = true; });
+api.on("started", () => { setBusy(false); setRunning(true); $("progress").hidden = true; $("s-progress").hidden = true; });
 api.on("closed", (code) => {
   setRunning(false); setBusy(false); refreshInstalled();
   if (code) { $("game-error").textContent = `O jogo fechou com erro (código ${code}). Veja a aba Console.`; }
@@ -257,9 +264,9 @@ api.on("closed", (code) => {
 $("play").onclick = async () => {
   if (state.busy || state.running) return;
   if (!state.installed) return installGame();
-  $("game-error").textContent = ""; setBusy(true);
+  hideOffline(); $("game-error").textContent = ""; setBusy(true);
   const r = await api.play();
-  if (!r.ok) { setBusy(false); $("game-error").textContent = r.error; }
+  if (!r.ok) { setBusy(false); if (r.offline) showOffline(() => $("play").click()); else $("game-error").textContent = r.error; }
 };
 $("stop").onclick = () => api.stop();
 $("log-copy").onclick = () => { api.copy(logEl.textContent); toast("Log copiado!"); };
@@ -274,7 +281,6 @@ function fillSettings(s) {
   $("s-onlaunch").value = s.onLaunch; $("s-java").value = s.javaPath;
   $("s-preset").value = s.jvmPreset; $("s-jvm").value = s.jvmArgs;
   $("s-startup").checked = s.launchAtStartup;
-  $("s-autoconnect").checked = s.autoConnect; $("s-openconsole").checked = s.openConsole;
   applyLook(s);
 }
 const save = debounce(async (patch) => { fillSettingsLight(await api.setSettings(patch)); }, 250);
@@ -312,8 +318,6 @@ $("java-detect").onclick = async () => {
   }));
 };
 
-$("s-autoconnect").onchange = (e) => set({ autoConnect: e.target.checked });
-$("s-openconsole").onchange = (e) => set({ openConsole: e.target.checked });
 $("ram-chips").onclick = (e) => { const b = e.target.closest("button[data-ram]"); if (b) ramSync(Math.min(b.dataset.ram, state.cfg.maxRam)); };
 
 // ----- conta -----

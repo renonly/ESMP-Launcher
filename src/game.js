@@ -8,6 +8,17 @@ const updater = require("./updater");
 const { neoJvmArgs, tailLogs } = require("./neoargs");
 const managedJava = require("./java");
 
+// No Windows o java.exe abre uma janela de console preta. Esconde para todo processo que o launcher inicia.
+if (process.platform === "win32" && !require("child_process").spawn.__esmpHidden) {
+  const cp = require("child_process"), orig = cp.spawn;
+  cp.spawn = function (cmd, args, options) {
+    if (args && !Array.isArray(args)) { options = args; args = undefined; }
+    const o = { ...(options || {}), windowsHide: true };
+    return args ? orig.call(this, cmd, args, o) : orig.call(this, cmd, o);
+  };
+  cp.spawn.__esmpHidden = true;
+}
+
 const gameDir = () => path.join(app.getPath("userData"), "instance");
 
 async function ensureFabric(root, mc, loader) {
@@ -17,7 +28,7 @@ async function ensureFabric(root, mc, loader) {
     const url = `https://meta.fabricmc.net/v2/versions/loader/${mc}/${loader}/profile/json`;
     let res;
     try { res = await fetch(url, { signal: AbortSignal.timeout(15000) }); }
-    catch { throw new Error("Não consegui baixar o Fabric. Verifique sua internet."); }
+    catch { throw updater.offlineError(); }
     if (!res.ok) throw new Error("Não consegui baixar o Fabric.");
     fs.mkdirSync(path.dirname(jsonPath), { recursive: true });
     fs.writeFileSync(jsonPath, await res.text());
@@ -32,7 +43,7 @@ async function ensureForge(root, mc, loader) {
     const url = `https://maven.minecraftforge.net/net/minecraftforge/forge/${mc}-${loader}/${name}`;
     let res;
     try { res = await fetch(url, { signal: AbortSignal.timeout(120000) }); }
-    catch { throw new Error("Não consegui baixar o Forge. Verifique sua internet."); }
+    catch { throw updater.offlineError(); }
     if (!res.ok) throw new Error(`Não achei o Forge ${loader} para o Minecraft ${mc} (HTTP ${res.status}).`);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     const tmp = dest + ".part";
@@ -51,7 +62,7 @@ async function ensureNeoForge(root, loader, javaPath, log) {
     const url = `https://maven.neoforged.net/releases/net/neoforged/neoforge/${loader}/${name}`;
     let res;
     try { res = await fetch(url, { signal: AbortSignal.timeout(120000) }); }
-    catch { throw new Error("Não consegui baixar o NeoForge. Verifique sua internet."); }
+    catch { throw updater.offlineError(); }
     if (!res.ok) throw new Error(`Não achei o NeoForge ${loader} (HTTP ${res.status}).`);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     const tmp = dest + ".part";
@@ -81,7 +92,7 @@ function requiredJava(mc) {
 }
 
 function javaMajor(javaPath) {
-  const r = spawnSync(javaPath || "java", ["-version"], { encoding: "utf8", timeout: 8000 });
+  const r = spawnSync(javaPath || "java", ["-version"], { encoding: "utf8", timeout: 8000, windowsHide: true });
   if (r.error) return null;
   const m = /version "(\d+)(?:\.(\d+))?/.exec(`${r.stderr}${r.stdout}`);
   if (!m) return null;
@@ -148,14 +159,14 @@ async function ensureJava(mc, javaPath, send, log) {
 async function syncOnly(force, send) {
   const root = gameDir();
   fs.mkdirSync(root, { recursive: true });
-  return updater.sync(root, (p) => send("progress", p), { force });
+  return updater.sync(root, (p) => send("progress", p), { force, requireOnline: true });
 }
 
 async function play(session, s, send) {
   const root = gameDir();
   fs.mkdirSync(root, { recursive: true });
 
-  const manifest = await updater.sync(root, (p) => send("progress", p));
+  const manifest = await updater.sync(root, (p) => send("progress", p), { requireOnline: true });
   const mc = typeof manifest.minecraft === "string"
     ? manifest.minecraft
     : manifest.minecraft?.version || cfg.MC_VERSION;
@@ -195,7 +206,7 @@ async function play(session, s, send) {
     version: fabricId ? { number: mc, type: "release", custom: fabricId } : { number: mc, type: "release" },
     ...(forgeInstaller ? { forge: forgeInstaller } : {}),
     memory: { max: `${s.ramGb}G`, min: `${Math.max(1, Math.min(2, s.ramGb))}G` },
-    ...(s.autoConnect ? { server: { host: cfg.SERVER_HOST, port: cfg.SERVER_PORT } } : {}),
+    ...(cfg.AUTO_CONNECT ? { server: { host: cfg.SERVER_HOST, port: cfg.SERVER_PORT } } : {}),
   };
   if (java !== "java") opts.javaPath = java;
   opts.detached = false;

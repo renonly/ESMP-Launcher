@@ -214,7 +214,7 @@ ipcMain.handle("update:check", () => checkUpdates(true));
 
 const wrap = (fn) => async (_e, ...args) => {
   try { return { ok: true, data: await fn(...args) }; }
-  catch (err) { return { ok: false, error: err.message }; }
+  catch (err) { return { ok: false, error: err.message, offline: err.code === "OFFLINE" }; }
 };
 const toRenderer = (ch, data) => {
   if (win && !win.isDestroyed()) win.webContents.send(`game:${ch}`, data);

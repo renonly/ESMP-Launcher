@@ -62,10 +62,19 @@ function validate(m) {
   return m;
 }
 
+// Erro de "sem conexão": o launcher mostra o aviso com o botão Tentar novamente.
+const offlineError = () => Object.assign(new Error("Sem conexão ao servidor. Tente novamente mais tarde."), { code: "OFFLINE" });
+
 async function download(url, dest, expected) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(120000) });
-  if (!res.ok) throw new Error(`Falha ao baixar ${path.basename(dest)} (HTTP ${res.status})`);
-  const buf = Buffer.from(await res.arrayBuffer());
+  let res, buf;
+  try {
+    res = await fetch(url, { signal: AbortSignal.timeout(120000) });
+    if (res.ok) buf = Buffer.from(await res.arrayBuffer());
+  } catch { throw offlineError(); }
+  if (!res.ok) {
+    if (res.status >= 500) throw offlineError();
+    throw new Error(`Falha ao baixar ${path.basename(dest)} (HTTP ${res.status})`);
+  }
   if (crypto.createHash("sha1").update(buf).digest("hex") !== expected)
     throw new Error(`Arquivo corrompido: ${path.basename(dest)}`);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
@@ -74,8 +83,8 @@ async function download(url, dest, expected) {
   fs.renameSync(tmp, dest);
 }
 
-async function loadManifest(dir) {
-  let failure;
+async function loadManifest(dir, { requireOnline = false } = {}) {
+  let failure, down = false;
   try {
     const r = await fetch(`${API_URL}/manifest`, {
       signal: AbortSignal.timeout(10000), cache: "no-store"
@@ -87,10 +96,14 @@ async function loadManifest(dir) {
       return { manifest: m, offline: false };
     }
     failure = r.status === 404 ? "O pack ainda não foi publicado no servidor." : `A API respondeu HTTP ${r.status}.`;
+    down = r.status >= 500;
   } catch (e) {
-    failure = e.message?.toLowerCase().includes("manifest") || e.message?.includes("Host não permitido")
-      ? e.message : "Não consegui falar com a API do pack. Verifique sua internet.";
+    const own = e.message?.toLowerCase().includes("manifest") || e.message?.includes("Host não permitido");
+    failure = own ? e.message : "Não consegui falar com a API do pack. Verifique sua internet.";
+    down = !own;
   }
+  // Ao jogar/atualizar não vale usar o pack em cache: sem conexão o jogador não entra.
+  if (requireOnline) throw down ? offlineError() : new Error(failure);
   try {
     return { manifest: validate(JSON.parse(fs.readFileSync(cachePath(dir), "utf8"))), offline: true };
   } catch {
@@ -124,9 +137,9 @@ async function info(dir) {
   };
 }
 
-async function sync(dir, onProgress = () => {}, { force = false } = {}) {
+async function sync(dir, onProgress = () => {}, { force = false, requireOnline = false } = {}) {
   onProgress({ stage: "Verificando o pack", done: 0, total: 0 });
-  const { manifest, offline } = await loadManifest(dir);
+  const { manifest, offline } = await loadManifest(dir, { requireOnline });
   if (offline) {
     onProgress({ stage: "Sem conexão com a API, usando o pack já instalado", done: 1, total: 1 });
     return manifest;
@@ -167,4 +180,4 @@ async function sync(dir, onProgress = () => {}, { force = false } = {}) {
 }
 
 const isInstalled = d => !!readInstalled(d) && fs.existsSync(path.join(d, "mods"));
-module.exports = { sync, info, isInstalled };
+module.exports = { sync, info, isInstalled, offlineError };

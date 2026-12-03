@@ -70,6 +70,11 @@
               <div class="progress-text"><span id="stage"></span><span id="file"></span></div>
               <div class="bar"><div id="bar-fill"></div></div>
             </div>
+            <div class="offline" id="offline" role="alert" hidden>
+              <div class="offline-ico" aria-hidden="true">!</div>
+              <div class="offline-txt"><b>Sem conexão ao servidor</b><span>Não foi possível atualizar o jogo. Verifique sua internet ou tente novamente mais tarde.</span></div>
+              <button id="offline-retry" class="solid">Tentar novamente</button>
+            </div>
             <p id="game-error" class="error" role="alert"></p>
             <div class="row">
               <button id="stop" class="danger big" hidden>Fechar jogo</button>
@@ -158,8 +163,6 @@
                 <div class="sx-txt"><b>O que fazer com o launcher</b><span>Depois que o Minecraft abrir.</span></div>
                 <select id="s-onlaunch"><option value="minimize">Minimizar</option><option value="keep">Manter aberto</option><option value="quit">Fechar o launcher</option></select>
               </div>
-              <label class="switch sx-row"><span class="sx-txt"><b>Entrar direto no servidor</b><span>Conecta no ESMP assim que o jogo carregar.</span></span><input id="s-autoconnect" type="checkbox" /></label>
-              <label class="switch sx-row"><span class="sx-txt"><b>Mostrar o Console ao iniciar</b><span>Abre a aba Console pra acompanhar o log do jogo.</span></span><input id="s-openconsole" type="checkbox" /></label>
             </div>
           </div>
 

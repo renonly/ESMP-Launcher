@@ -342,3 +342,10 @@ html.booting .app, html.booting .split { opacity: 0; }
 .stat span { color: var(--muted); font-size: 12px; }
 
 @media (max-width: 960px) { .panel.settings { grid-template-columns: 64px 1fr; } .sx-side h2 { display: none; } .sx-side { padding: 20px 8px; } .sx-nav button { font-size: 0; gap: 0; justify-content: center; padding: 12px; } .sx-nav button svg { width: 20px; height: 20px; } }
+
+/* aviso de sem conexão (tela principal) */
+.offline { display: flex; align-items: center; gap: 14px; max-width: 560px; padding: 12px 14px; border-radius: 12px; background: rgba(248,113,113,.10); border: 1px solid rgba(248,113,113,.35); animation: viewIn .4s var(--ease) both; }
+.offline-ico { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #1b0b0b; background: var(--danger); }
+.offline-txt { display: flex; flex-direction: column; gap: 2px; text-align: left; font-size: 13px; color: var(--muted); }
+.offline-txt b { color: var(--text); font-size: 14px; }
+.offline .solid { flex: none; white-space: nowrap; }

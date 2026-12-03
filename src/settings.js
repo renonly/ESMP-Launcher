@@ -15,8 +15,6 @@ const defaults = () => ({
   height: 0,
   onLaunch: "minimize",
   launchAtStartup: false,
-  autoConnect: true,
-  openConsole: false,
   accent: "#6fa368",
   bgPath: "",
   bgBlur: 6,
@@ -41,8 +39,6 @@ function sanitize(raw, base) {
     height: int(s.height, 0, 10000, 0),
     onLaunch: oneOf(s.onLaunch, ["minimize", "keep", "quit"], "minimize"),
     launchAtStartup: !!s.launchAtStartup,
-    autoConnect: !!s.autoConnect,
-    openConsole: !!s.openConsole,
     // o roxo antigo (#c4b5fd) era o padrão: quem nunca mudou ganha o verde novo
     accent: /^#[0-9a-f]{6}$/i.test(s.accent) && s.accent.toLowerCase() !== "#c4b5fd" ? s.accent : base.accent,
     bgPath: String(s.bgPath || "").slice(0, 500),
